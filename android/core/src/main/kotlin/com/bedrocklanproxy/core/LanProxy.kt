@@ -610,7 +610,7 @@ class LanProxy(
         const val TRANSFER_IDLE_NS = 20_000_000_000L
         const val RELAY_FALLBACK_NS = 10 * 60 * 1_000_000_000L
         // Versión reciente de Bedrock para anunciar la partida si el servidor no responde al ping.
-        const val FALLBACK_PROTOCOL = "2225"
-        const val FALLBACK_VERSION = "1.26.60"
+        const val FALLBACK_PROTOCOL = "2259"
+        const val FALLBACK_VERSION = "1.26.70"
     }
 }

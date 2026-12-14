@@ -340,15 +340,8 @@ internal class TransferSession(
         private const val STILL_TALKING_NS = 3_000_000_000L
 
         /** Paquete Transfer de Bedrock según la versión de protocolo de la consola. */
-        fun transferPacket(protocol: Int, host: String, port: Int): ByteArray {
-            val w = ByteWriter()
-            w.varUInt(PACKET_TRANSFER)
-            w.string(host)
-            w.shortLE(port)
-            if (protocol >= PROTOCOL_TRANSFER_RELOAD_WORLD) w.byte(0) // reload_world = false
-            if (protocol >= PROTOCOL_TRANSFER_GATHERINGS) w.byte(0) // sin gatherings_configuration
-            return w.toByteArray()
-        }
+        fun transferPacket(protocol: Int, host: String, port: Int): ByteArray =
+            BedrockPackets.transfer(protocol, host, port)
 
         private fun inflate(data: ByteArray, offset: Int): ByteArray {
             val inflater = Inflater(true)

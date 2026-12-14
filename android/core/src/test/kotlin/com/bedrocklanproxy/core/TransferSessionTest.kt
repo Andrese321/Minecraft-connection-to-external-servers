@@ -15,6 +15,8 @@ class TransferSessionTest {
 
     @Test fun transferConGatherings() = assertEquals(base + "0000", hex(TransferSession.transferPacket(2225, "ab", 19132)))
 
+    @Test fun transferConOpcionesDePantalla() = assertEquals(base + "000000", hex(TransferSession.transferPacket(2259, "ab", 19132)))
+
     @Test fun varIntYDirecciones() {
         val w = ByteWriter()
         w.varUInt(300)

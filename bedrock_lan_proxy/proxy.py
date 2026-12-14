@@ -38,8 +38,8 @@ EV_STOPPED = "stopped"
 _MAX_DATAGRAM = 65535
 _MAX_READS_PER_WAKE = 512
 # Versión reciente de Bedrock para anunciar la partida si el servidor no responde al ping.
-FALLBACK_PROTOCOL = "2225"
-FALLBACK_VERSION = "1.26.60"
+FALLBACK_PROTOCOL = "2259"
+FALLBACK_VERSION = "1.26.70"
 
 
 class ProxyError(Exception):
