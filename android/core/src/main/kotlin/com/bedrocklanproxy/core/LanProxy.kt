@@ -540,14 +540,20 @@ class LanProxy(
      * Datos genéricos para anunciar la partida cuando el servidor no responde. Se usa la versión
      * de la consola si ya se conoce (así la lista LAN la muestra como compatible).
      */
-    private fun fallbackInfo(): ServerInfo = ServerInfo(
-        listOf(
-            "MCPE", customName ?: remoteHost,
-            if (clientProtocol > 0) clientProtocol.toString() else FALLBACK_PROTOCOL,
-            BedrockVersions.nameFor(clientProtocol) ?: FALLBACK_VERSION, "0", "100", "0",
-            "$remoteHost:$remotePort", "Survival", "1", "19132", "19133",
-        ),
-    )
+    private fun fallbackInfo(): ServerInfo {
+        // Las consolas solo se actualizan hacia delante: nunca se anuncia una versión más vieja que
+        // la última conocida, aunque se recuerde una consola de antes de actualizarse (si no, la
+        // consola vería la partida como antigua y no llegaría a entrar para enseñar su versión nueva).
+        val protocol = maxOf(clientProtocol, FALLBACK_PROTOCOL.toInt())
+        val version = if (protocol == FALLBACK_PROTOCOL.toInt()) FALLBACK_VERSION
+        else BedrockVersions.nameFor(protocol) ?: FALLBACK_VERSION
+        return ServerInfo(
+            listOf(
+                "MCPE", customName ?: remoteHost, protocol.toString(), version, "0", "100", "0",
+                "$remoteHost:$remotePort", "Survival", "1", "19132", "19133",
+            ),
+        )
+    }
 
     private fun openSession(sel: Selector, client: SocketAddress): Session? {
         val target = remoteAddress ?: return null
