@@ -558,7 +558,8 @@ class LanProxy(
                 when (s.state) {
                     NetherNetSession.State.TRANSFERRED -> emit(
                         ProxyEvent.TRANSFERRED,
-                        "La consola se ha ido al servidor. Ya puedes cerrar la app (solo hace falta para volver a entrar).",
+                        "La consola se ha ido al servidor (cerró la conexión con el teléfono ${s.secondsAfterTransfer} s después " +
+                            "de la orden). Ya puedes cerrar la app (solo hace falta para volver a entrar).",
                     )
                     NetherNetSession.State.CLOSED ->
                         if (s.transferSent) emit(ProxyEvent.TRANSFERRED, "La consola se ha ido al servidor. Ya puedes cerrar la app.")

@@ -263,8 +263,11 @@ class NetherNetSession(
         if (state == State.CONNECTED && spawnSentAt != 0L && transferSentAt == 0L && now - spawnSentAt > SPAWN_TIMEOUT_NS) {
             sendTransfer() // la consola no confirmó que apareció: se transfiere igualmente
         }
+        // Tras el Transfer la consola puede seguir conectada mientras abre la conexión con el servidor
+        // (más aún con reload_world): no se la corta, se espera a que cierre ella. Solo un límite largo.
         if (transferSentAt != 0L && now - transferSentAt > AFTER_TRANSFER_NS) {
-            close(State.TRANSFERRED) // la consola ya debería haberse ido al servidor
+            log(ProxyEvent.INFO, "La consola seguía conectada ${AFTER_TRANSFER_NS / 1_000_000_000} s después de la transferencia; se cierra la conexión.")
+            close(State.TRANSFERRED)
         }
         if (state == State.NEGOTIATING && now - lastActivity > NEGOTIATION_TIMEOUT_NS) {
             fail("la conexión WebRTC con la consola no llegó a establecerse", ERROR_NEGOTIATION_TIMEOUT)
@@ -289,10 +292,13 @@ class NetherNetSession(
     val finished: Boolean get() = state == State.TRANSFERRED || state == State.FAILED || state == State.CLOSED
     val transferSent: Boolean get() = transferSentAt != 0L
 
+    /** Segundos entre el Transfer y el cierre de la conexión por parte de la consola (o -1). */
+    val secondsAfterTransfer: Long get() = if (transferSentAt == 0L) -1 else (System.nanoTime() - transferSentAt) / 1_000_000_000
+
     companion object {
         private const val MAX_SEGMENT = 10_000
         private const val SPAWN_TIMEOUT_NS = 8_000_000_000L
-        private const val AFTER_TRANSFER_NS = 15_000_000_000L
+        private const val AFTER_TRANSFER_NS = 120_000_000_000L
         private const val NEGOTIATION_TIMEOUT_NS = 20_000_000_000L
         const val ERROR_FAILED_TO_CREATE_PEER = 4
         const val ERROR_NEGOTIATION_TIMEOUT = 2
