@@ -11,6 +11,8 @@
     <string name="save">★ Guardar</string>
     <string name="mode_transfer">Transferir (recomendado): la consola se conecta directamente al servidor. La app solo hace falta para entrar.</string>
     <string name="mode_relay">Puente (solo consolas anteriores a la 26.60): todo el tráfico pasa por el teléfono. Deja la app abierta mientras juegas.</string>
+    <string name="reload_world">Recargar el mundo al transferir (consolas 26.60+)</string>
+    <string name="close_after">Segundos hasta que el teléfono cierra la conexión tras la transferencia (-1 = nunca)</string>
     <string name="saved_servers">Servidores guardados</string>
     <string name="saved_empty">Todavía no hay servidores guardados. Escribe uno y pulsa «★ Guardar».</string>
     <string name="log">Registro</string>

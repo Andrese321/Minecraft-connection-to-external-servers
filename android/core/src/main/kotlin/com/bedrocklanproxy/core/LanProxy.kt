@@ -55,6 +55,9 @@ class LanProxy(
     knownClientProtocol: Int = 0,
     /** Se llama cuando una consola revela su protocolo, para recordarlo la próxima vez. */
     private val onClientProtocol: ((Int) -> Unit)? = null,
+    /** Transferencia NetherNet: recargar el mundo, y cuándo cierra el teléfono la conexión (-1 = nunca). */
+    private val netherNetReloadWorld: Boolean = true,
+    private val netherNetCloseAfterMs: Long = 1000,
 ) {
     @Volatile var clientProtocol: Int = knownClientProtocol
         private set
@@ -528,6 +531,8 @@ class LanProxy(
                     targetHost = remoteHost,
                     targetPort = remotePort,
                     worldName = customName ?: serverInfo?.name ?: remoteHost,
+                    reloadWorld = netherNetReloadWorld,
+                    closeAfterTransferMs = netherNetCloseAfterMs,
                     signal = { reply -> sendSignal(from, consoleId, reply) },
                     log = ::emit,
                     onProtocol = ::learnProtocol,

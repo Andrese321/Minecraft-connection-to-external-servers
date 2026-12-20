@@ -37,8 +37,6 @@ object BedrockPackets {
     /** Desde este protocolo la consola ignora Transfer si no ha aparecido antes en un mundo. */
     const val PROTOCOL_NEEDS_SPAWN = 2207
     const val PROTOCOL_COMPRESSOR_IN_HEADER = 649
-    /** reload_world queda en false (como BedrockLAN): con true la PS5 26.71 se quedaba colgada. */
-    const val PROTOCOL_RELOAD_WORLD_ON_TRANSFER = Int.MAX_VALUE
 
     private fun packet(id: Int, body: GameWriter.() -> Unit): ByteArray =
         GameWriter().apply { varUInt(id); body() }.toByteArray()
@@ -160,12 +158,11 @@ object BedrockPackets {
 
     fun creativeContent() = packet(ID_CREATIVE_CONTENT) { varUInt(0); varUInt(0) }
 
-    fun transfer(protocol: Int, host: String, port: Int) = packet(ID_TRANSFER) {
+    /** @param reloadWorld pedir a la consola que recargue el mundo (pantalla «Generando el mundo»). */
+    fun transfer(protocol: Int, host: String, port: Int, reloadWorld: Boolean = false) = packet(ID_TRANSFER) {
         string(host)
         u16le(port)
-        // Recargar el mundo: con «false» la consola intenta un cambio sin pantalla de carga. Desde la
-        // 26.70 (2259) se pide recarga completa, para que la consola abra la conexión nueva desde cero.
-        if (protocol >= 729) bool(protocol >= PROTOCOL_RELOAD_WORLD_ON_TRANSFER)
+        if (protocol >= 729) bool(reloadWorld)
         if (protocol >= 2168) bool(false) // configuración de "gatherings": ausente
         if (protocol >= 2250) bool(false) // opciones de la pantalla de transferencia: ausentes
     }

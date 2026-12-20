@@ -59,6 +59,12 @@ class ServerStore(context: Context) {
     var lastClientProtocol: Int
         get() = prefs.getInt("last_client_protocol", 0)
         set(v) = prefs.edit().putInt("last_client_protocol", v).apply()
+    var reloadWorld: Boolean
+        get() = prefs.getBoolean("nn_reload_world", true)
+        set(v) = prefs.edit().putBoolean("nn_reload_world", v).apply()
+    var closeAfterMs: Long
+        get() = prefs.getLong("nn_close_after_ms", 1000)
+        set(v) = prefs.edit().putLong("nn_close_after_ms", v).apply()
     var lastName: String
         get() = prefs.getString("last_name", "") ?: ""
         set(v) = prefs.edit().putString("last_name", v).apply()

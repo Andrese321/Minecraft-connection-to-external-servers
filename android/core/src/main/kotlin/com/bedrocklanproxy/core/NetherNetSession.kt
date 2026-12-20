@@ -36,6 +36,9 @@ class NetherNetSession(
     private val targetHost: String,
     private val targetPort: Int,
     private val worldName: String,
+    /** Ajustes de la transferencia (configurables en la app para probar con cada consola). */
+    private val reloadWorld: Boolean = true,
+    private val closeAfterTransferMs: Long = 1000,
     /** Envía un texto de señalización a la consola (por el puerto 7551). */
     private val signal: (String) -> Unit,
     private val log: (ProxyEvent, String) -> Unit,
@@ -242,10 +245,14 @@ class NetherNetSession(
 
     private fun sendTransfer() {
         if (transferSentAt != 0L) return
-        sendBatch(listOf(BedrockPackets.transfer(protocol, targetHost, targetPort)))
+        sendBatch(listOf(BedrockPackets.transfer(protocol, targetHost, targetPort, reloadWorld)))
         transferSentAt = System.nanoTime()
         phase = "transferencia enviada"
-        log(ProxyEvent.INFO, "Enviando la consola a $targetHost:$targetPort…")
+        log(
+            ProxyEvent.INFO,
+            "Enviando la consola a $targetHost:$targetPort… (recargar mundo: ${if (reloadWorld) "sí" else "no"}, " +
+                "cierre: ${if (closeAfterTransferMs < 0) "nunca" else "${closeAfterTransferMs / 1000.0} s"})",
+        )
     }
 
     private fun sendBatch(packets: List<ByteArray>) {
@@ -274,7 +281,7 @@ class NetherNetSession(
         }
         // Como BedrockLAN: tras el Transfer es el teléfono quien cierra la conexión, al poco, sin
         // esperar a la consola (que si no se puede quedar colgada en «Conectando a…»).
-        if (transferSentAt != 0L && now - transferSentAt > AFTER_TRANSFER_NS) {
+        if (transferSentAt != 0L && closeAfterTransferMs >= 0 && now - transferSentAt > closeAfterTransferMs * 1_000_000) {
             close(State.TRANSFERRED)
         }
         if (state == State.NEGOTIATING && now - lastActivity > NEGOTIATION_TIMEOUT_NS) {
@@ -306,7 +313,6 @@ class NetherNetSession(
     companion object {
         private const val MAX_SEGMENT = 10_000
         private const val SPAWN_TIMEOUT_NS = 8_000_000_000L
-        private const val AFTER_TRANSFER_NS = 2_000_000_000L
         private const val INITIALIZED_TIMEOUT_NS = 3_000_000_000L
         private const val NEGOTIATION_TIMEOUT_NS = 20_000_000_000L
         const val ERROR_FAILED_TO_CREATE_PEER = 4

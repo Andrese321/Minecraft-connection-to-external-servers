@@ -36,6 +36,8 @@ class MainActivity : Activity() {
     private lateinit var store: ServerStore
     private lateinit var modeTransfer: android.widget.RadioButton
     private lateinit var modeRelay: android.widget.RadioButton
+    private lateinit var reloadWorld: android.widget.CheckBox
+    private lateinit var closeAfter: EditText
 
     private val refresher = Runnable { refreshLoop() }
     private var lastActive: Boolean? = null
@@ -64,6 +66,10 @@ class MainActivity : Activity() {
         modeTransfer = findViewById(R.id.modeTransfer)
         modeRelay = findViewById(R.id.modeRelay)
         if (store.transferMode) modeTransfer.isChecked = true else modeRelay.isChecked = true
+        reloadWorld = findViewById(R.id.reloadWorld)
+        closeAfter = findViewById(R.id.closeAfter)
+        reloadWorld.isChecked = store.reloadWorld
+        closeAfter.setText(if (store.closeAfterMs < 0) "-1" else (store.closeAfterMs / 1000.0).toString())
 
         if (savedInstanceState == null) {
             host.setText(store.lastHost)
@@ -125,6 +131,9 @@ class MainActivity : Activity() {
         store.lastName = n.orEmpty()
         val transfer = modeTransfer.isChecked
         store.transferMode = transfer
+        store.reloadWorld = reloadWorld.isChecked
+        val seconds = closeAfter.text.toString().replace(',', '.').toDoubleOrNull() ?: 1.0
+        store.closeAfterMs = if (seconds < 0) -1 else (seconds * 1000).toLong()
         ProxyHub.append("Iniciando partida LAN para $h:$p (modo ${if (transfer) "transferir" else "puente"})…")
         ProxyService.start(this, h, p, n, transfer)
     }
@@ -210,6 +219,8 @@ class MainActivity : Activity() {
             name.isEnabled = !active
             modeTransfer.isEnabled = !active
             modeRelay.isEnabled = !active
+            reloadWorld.isEnabled = !active
+            closeAfter.isEnabled = !active
         }
 
         val serverInfo = proxy?.serverInfo

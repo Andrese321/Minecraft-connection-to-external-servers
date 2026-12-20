@@ -341,7 +341,7 @@ internal class TransferSession(
 
         /** Paquete Transfer de Bedrock según la versión de protocolo de la consola. */
         fun transferPacket(protocol: Int, host: String, port: Int): ByteArray =
-            BedrockPackets.transfer(protocol, host, port)
+            BedrockPackets.transfer(protocol, host, port, reloadWorld = false)
 
         private fun inflate(data: ByteArray, offset: Int): ByteArray {
             val inflater = Inflater(true)

@@ -69,6 +69,8 @@ class ProxyService : Service() {
                 netherNetIdentity = NetherNetIdentity.loadOrCreate(java.io.File(filesDir, "nethernet-identity.key")),
                 knownClientProtocol = ServerStore(this).lastClientProtocol,
                 onClientProtocol = { p -> ServerStore(this).lastClientProtocol = p },
+                netherNetReloadWorld = ServerStore(this).reloadWorld,
+                netherNetCloseAfterMs = ServerStore(this).closeAfterMs,
             )
             synchronized(this) {
                 if (myGeneration != generation) return@thread
