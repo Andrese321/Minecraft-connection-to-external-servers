@@ -17,6 +17,8 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # para publicar la APK como Release
     defaults:
       run:
         working-directory: android
@@ -37,6 +39,18 @@ jobs:
         with:
           name: BedrockLanProxy-Android
           path: android/BedrockLanProxy.apk
+      # Enlace fijo que descarga la APK directamente (sin .zip ni iniciar sesión):
+      # https://github.com/<repo>/releases/download/android-latest/BedrockLanProxy.apk
+      - name: Publicar la APK (enlace fijo, siempre la última versión)
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Versión v1.1.${{ github.run_number }} (commit ${GITHUB_SHA::7}). Toca BedrockLanProxy.apk para descargarla e instalarla."
+          gh release view android-latest >/dev/null 2>&1 || \
+            gh release create android-latest --title "App Android (última versión)" --notes "$NOTES" --target "$GITHUB_SHA"
+          gh release upload android-latest BedrockLanProxy.apk --clobber
+          gh release edit android-latest --notes "$NOTES"
 
   build:
     needs: test
