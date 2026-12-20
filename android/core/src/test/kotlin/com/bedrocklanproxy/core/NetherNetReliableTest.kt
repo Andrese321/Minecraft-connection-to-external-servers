@@ -50,6 +50,16 @@ class NetherNetReliableTest {
         assertEquals("CONNECTREQUEST 42 parte1+parte2", NetherNet.parseReliable(body, 3L)?.text)
     }
 
+    @Test fun lengthFieldMatchesTheGame() {
+        fun declared(b: ByteArray) = NetherNet.plaintext(b).let { (it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8) }
+        // Valores de la captura de una consola 1.26.70: el prefijo se cuenta a sí mismo.
+        assertEquals(20 + 24, declared(NetherNet.encode(NetherNet.TYPE_ACK, 1L, NetherNet.ackBody(2L, 3L, 4L), version = 1)))
+        assertEquals(32 + 4, declared(NetherNet.encode(NetherNet.TYPE_MESSAGE, 1L, NetherNet.messageBody(2L, "Ping"), version = 1)))
+        assertEquals(20, declared(NetherNet.encode(NetherNet.TYPE_REQUEST, 1L, ByteArray(0))))
+        // Un mensaje largo declara como mucho 1140 bytes de texto.
+        assertEquals(32 + 1140, declared(NetherNet.encode(NetherNet.TYPE_MESSAGE, 1L, NetherNet.messageBody(2L, "x".repeat(3000)))))
+    }
+
     @Test fun ackLayout() {
         val pkt = assertNotNull(NetherNet.decode(NetherNet.encode(NetherNet.TYPE_ACK, 10L, NetherNet.ackBody(3L, 7L, 5L), version = 1)))
         assertEquals(NetherNet.TYPE_ACK, pkt.type)

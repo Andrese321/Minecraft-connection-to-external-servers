@@ -98,6 +98,7 @@ class LanProxy(
     private val searchLogged = HashMap<String, Long>()
     /** Mensajes fiables ya recibidos (emisor/nonce/secuencia -> cuándo), para ignorar sus repeticiones. */
     private val reliableSeen = LinkedHashMap<String, Long>()
+    private var repeatsLogged = 0
 
     private fun firstReliable(key: String): Boolean {
         val now = System.nanoTime()
@@ -486,6 +487,13 @@ class LanProxy(
                     try { synchronized(channel) { channel.send(ByteBuffer.wrap(ack), from) } } catch (_: IOException) {}
                     if (firstReliable("${packet.senderId}/${msg.nonce}/${msg.sequence}")) {
                         handleSignal(from, packet.senderId, msg.text)
+                    } else if (repeatsLogged < 3) {
+                        repeatsLogged++
+                        emit(
+                            ProxyEvent.INFO,
+                            "Diagnóstico: la consola repitió su mensaje nº ${msg.sequence} " +
+                                "(${msg.text.substringBefore(' ')}) aunque se le envió el acuse.",
+                        )
                     }
                 }
             }
@@ -554,7 +562,7 @@ class LanProxy(
                     )
                     NetherNetSession.State.CLOSED ->
                         if (s.transferSent) emit(ProxyEvent.TRANSFERRED, "La consola se ha ido al servidor. Ya puedes cerrar la app.")
-                        else emit(ProxyEvent.LEAVE, "La consola cerró la conexión NetherNet antes de transferirse.")
+                        else emit(ProxyEvent.LEAVE, "La consola cerró la conexión NetherNet antes de transferirse (paso: ${s.phase}).")
                     else -> Unit
                 }
             }

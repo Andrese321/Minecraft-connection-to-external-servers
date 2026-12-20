@@ -28,6 +28,10 @@ object NetherNet {
     /** Desde 1.26.70: acuse de recibo de un TYPE_RELIABLE. */
     const val TYPE_ACK = 4
 
+    /** Longitud + tipo + emisor + versión + destinatario + longitud del texto. */
+    private const val MESSAGE_HEADER_LENGTH = 32
+    private const val MAX_DECLARED_MESSAGE_DATA = 1140
+
     private val key: ByteArray = MessageDigest.getInstance("SHA-256").digest(
         ByteArray(8).also { b -> val v = 0xDEADBEEFL; for (i in 0 until 8) b[i] = (v shr (8 * i)).toByte() },
     )
@@ -51,9 +55,19 @@ object NetherNet {
         inner.u64(version)
         inner.bytes(body)
         val innerBytes = inner.toByteArray()
-        val plain = ByteWriterLE().apply { u16(innerBytes.size); bytes(innerBytes) }.toByteArray()
+        // Como el juego: la longitud cuenta todo el contenido, incluido este prefijo de 2 bytes. En los
+        // mensajes de señalización se declara como mucho 1140 bytes de texto (el resto se lee igual).
+        val declared = if (type == TYPE_MESSAGE && body.size >= 12) {
+            MESSAGE_HEADER_LENGTH + minOf(body.size - 12, MAX_DECLARED_MESSAGE_DATA)
+        } else {
+            innerBytes.size + 2
+        }
+        val plain = ByteWriterLE().apply { u16(minOf(declared, 0xFFFF)); bytes(innerBytes) }.toByteArray()
         return hmac(plain) + cipher(Cipher.ENCRYPT_MODE).doFinal(plain)
     }
+
+    /** Texto descifrado de un datagrama (para pruebas). */
+    internal fun plaintext(data: ByteArray): ByteArray = cipher(Cipher.DECRYPT_MODE).doFinal(data, 32, data.size - 32)
 
     /** Descifra y verifica un datagrama. Devuelve null si no es válido. */
     fun decode(data: ByteArray, length: Int = data.size): Packet? {

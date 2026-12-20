@@ -61,6 +61,10 @@ class NetherNetSession(
     private var promisedSegments = 0
     private val partial = ByteArrayOutputStream()
 
+    /** Paso de la entrada en el que está la consola (para el registro si se cierra a medias). */
+    @Volatile var phase = "negociando WebRTC"
+        private set
+
     private var compression = false
     private var packResponses = 0
     private var spawnSentAt = 0L
@@ -119,6 +123,7 @@ class NetherNetSession(
         }
 
         override fun onReliableOpen() {
+            phase = "esperando los ajustes de red de la consola"
             state = State.CONNECTED
             lastActivity = System.nanoTime()
             log(ProxyEvent.INFO, "Conexión NetherNet establecida con la consola. Preparando la transferencia…")
@@ -183,15 +188,19 @@ class NetherNetSession(
                 }
                 sendBatch(listOf(BedrockPackets.networkSettings(protocol)))
                 compression = true
+                phase = "esperando el inicio de sesión (Login)"
             }
             BedrockPackets.ID_LOGIN -> {
                 if (protocol == 0) protocol = BedrockPackets.readProtocol(packet)
                 sendBatch(listOf(BedrockPackets.playStatus(0), BedrockPackets.resourcePacksInfo(protocol)))
+                phase = "esperando respuesta a la lista de paquetes de recursos"
+                log(ProxyEvent.INFO, "Inicio de sesión recibido. Enviando el mundo temporal…")
             }
             BedrockPackets.ID_RESOURCE_PACK_CLIENT_RESPONSE -> {
                 packResponses++
                 if (packResponses == 1) {
                     sendBatch(listOf(BedrockPackets.resourcePackStack(protocol)))
+                    phase = "esperando respuesta a la pila de paquetes de recursos"
                 } else if (packResponses == 2) {
                     if (protocol >= BedrockPackets.PROTOCOL_NEEDS_SPAWN) {
                         sendBatch(
@@ -203,6 +212,7 @@ class NetherNetSession(
                             ),
                         )
                         spawnSentAt = System.nanoTime()
+                        phase = "esperando a que la consola pida los chunks (mundo temporal enviado)"
                     } else {
                         sendTransfer()
                     }
@@ -217,6 +227,7 @@ class NetherNetSession(
                         BedrockPackets.creativeContent(),
                     ),
                 )
+                phase = "esperando a que la consola aparezca en el mundo temporal"
             }
             BedrockPackets.ID_SET_LOCAL_PLAYER_AS_INITIALIZED -> sendTransfer()
         }
@@ -226,6 +237,7 @@ class NetherNetSession(
         if (transferSentAt != 0L) return
         sendBatch(listOf(BedrockPackets.transfer(protocol, targetHost, targetPort)))
         transferSentAt = System.nanoTime()
+        phase = "transferencia enviada"
         log(ProxyEvent.INFO, "Enviando la consola a $targetHost:$targetPort…")
     }
 
