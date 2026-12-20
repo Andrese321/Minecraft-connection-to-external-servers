@@ -96,6 +96,17 @@ class LanProxy(
     /** Consolas que ignoraron la transferencia: hasta cuándo usan el modo puente. */
     private val relayFallback = HashMap<java.net.InetAddress, Long>()
     private val searchLogged = HashMap<String, Long>()
+    /** Mensajes fiables ya recibidos (emisor/nonce/secuencia -> cuándo), para ignorar sus repeticiones. */
+    private val reliableSeen = LinkedHashMap<String, Long>()
+
+    private fun firstReliable(key: String): Boolean {
+        val now = System.nanoTime()
+        reliableSeen.entries.removeIf { now - it.value > 15_000_000_000L }
+        if (reliableSeen.containsKey(key)) return false
+        if (reliableSeen.size >= 1024) reliableSeen.remove(reliableSeen.keys.first())
+        reliableSeen[key] = now
+        return true
+    }
     private var pendingWarning: String? = null
     private var lan: DatagramChannel? = null
     private var status: DatagramChannel? = null
@@ -462,6 +473,20 @@ class LanProxy(
                     val (recipient, text) = NetherNet.parseMessage(packet.body) ?: return@repeat
                     if (recipient != netherNetId) return@repeat
                     handleSignal(from, packet.senderId, text)
+                }
+                // Consolas 1.26.70+: la señalización llega envuelta y hay que acusar recibo de cada copia,
+                // o la consola la repite unos 3 s y abandona con el error «Door».
+                NetherNet.TYPE_RELIABLE -> {
+                    val msg = NetherNet.parseReliable(packet.body, packet.senderId) ?: return@repeat
+                    if (msg.recipientId != netherNetId || msg.sequence == 0L) return@repeat
+                    val ack = NetherNet.encode(
+                        NetherNet.TYPE_ACK, netherNetId,
+                        NetherNet.ackBody(packet.senderId, msg.nonce, msg.sequence), version = 1,
+                    )
+                    try { synchronized(channel) { channel.send(ByteBuffer.wrap(ack), from) } } catch (_: IOException) {}
+                    if (firstReliable("${packet.senderId}/${msg.nonce}/${msg.sequence}")) {
+                        handleSignal(from, packet.senderId, msg.text)
+                    }
                 }
             }
         }

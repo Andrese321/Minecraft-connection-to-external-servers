@@ -17,7 +17,12 @@ en ella, la app te lleva al servidor real.
 > app de Android responde a esa búsqueda y recibe a la consola por WebRTC: la
 > hace aparecer un momento en un mundo vacío y la manda al servidor con un
 > paquete *Transfer*. Desde ahí la consola juega conectada directamente al
-> servidor y la app ya no hace falta. El proceso sigue el que documentan los
+> servidor y la app ya no hace falta.
+>
+> Desde la **26.70** (diciembre de 2026) la consola envía su petición de entrar
+> en un paquete de descubrimiento nuevo (tipo 3) y espera un acuse de recibo
+> (tipo 4); sin él, abandona a los 3 segundos con el error «Door». La app
+> entiende ambos formatos. El proceso sigue el que documentan los
 > proyectos abiertos [BedrockLAN](https://github.com/DanTheMan827/BedrockLAN),
 > [node-nethernet](https://github.com/PrismarineJS/node-nethernet) y
 > [go-nethernet](https://github.com/df-mc/go-nethernet).

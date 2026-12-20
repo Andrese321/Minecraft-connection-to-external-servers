@@ -23,6 +23,10 @@ object NetherNet {
     const val TYPE_REQUEST = 0
     const val TYPE_RESPONSE = 1
     const val TYPE_MESSAGE = 2
+    /** Desde 1.26.70: un mensaje de señalización con destinatario, nonce y secuencia, que se repite hasta recibir acuse. */
+    const val TYPE_RELIABLE = 3
+    /** Desde 1.26.70: acuse de recibo de un TYPE_RELIABLE. */
+    const val TYPE_ACK = 4
 
     private val key: ByteArray = MessageDigest.getInstance("SHA-256").digest(
         ByteArray(8).also { b -> val v = 0xDEADBEEFL; for (i in 0 until 8) b[i] = (v shr (8 * i)).toByte() },
@@ -36,11 +40,15 @@ object NetherNet {
     private fun hmac(data: ByteArray): ByteArray =
         Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
 
-    fun encode(type: Int, senderId: Long, body: ByteArray): ByteArray {
+    /**
+     * @param version campo de 8 bytes tras el id del emisor: antes relleno a cero, desde 1.26.70 la
+     *   versión del descubrimiento (1). Los acuses se envían con 1, como hace el juego.
+     */
+    fun encode(type: Int, senderId: Long, body: ByteArray, version: Long = 0): ByteArray {
         val inner = ByteWriterLE()
         inner.u16(type)
         inner.u64(senderId)
-        inner.bytes(ByteArray(8))
+        inner.u64(version)
         inner.bytes(body)
         val innerBytes = inner.toByteArray()
         val plain = ByteWriterLE().apply { u16(innerBytes.size); bytes(innerBytes) }.toByteArray()
@@ -74,6 +82,60 @@ object NetherNet {
         val b = text.toByteArray(Charsets.UTF_8)
         return ByteWriterLE().apply { u64(recipientId); u32(b.size); bytes(b) }.toByteArray()
     }
+
+    /** Mensaje fiable (tipo 3) de una consola 1.26.70+. */
+    data class Reliable(val recipientId: Long, val nonce: Long, val sequence: Long, val text: String)
+
+    /**
+     * Lee un paquete tipo 3: u64 destinatario, u64 nonce, u64 secuencia y luego el mensaje de
+     * señalización incrustado (u16 longitud incluyéndose a sí misma, u16 tipo 2, u64 emisor,
+     * u64 versión, u64 destinatario, u32 longitud del texto y el texto). Un texto largo (la oferta
+     * SDP) no cabe: sigue detrás, como más mensajes incrustados o como texto suelto, y se une.
+     */
+    fun parseReliable(body: ByteArray, senderId: Long): Reliable? {
+        if (body.size < 26) return null
+        val recipient = le64(body, 0)
+        val nonce = le64(body, 8)
+        val sequence = le64(body, 16)
+        val embeddedLength = le16(body, 24)
+        val fits = embeddedLength >= 2 && 26 + embeddedLength - 2 <= body.size
+        val embedded = if (fits) body.copyOfRange(26, 26 + embeddedLength - 2) else body.copyOfRange(24, body.size)
+        val first = parseEmbedded(embedded, senderId, recipient) ?: return null
+        val text = StringBuilder(first)
+        if (fits) {
+            val tail = body.copyOfRange(26 + embeddedLength - 2, body.size)
+            var pos = 0
+            while (pos < tail.size) {
+                if (tail.size - pos >= 2) {
+                    val len = le16(tail, pos)
+                    if (len >= 2 && len <= tail.size - pos) {
+                        val more = parseEmbedded(tail.copyOfRange(pos + 2, pos + len), senderId, recipient)
+                        if (more != null) { text.append(more); pos += len; continue }
+                    }
+                }
+                text.append(String(tail, pos, tail.size - pos, Charsets.UTF_8).trimEnd('\u0000'))
+                pos = tail.size
+            }
+        }
+        return Reliable(recipient, nonce, sequence, text.toString())
+    }
+
+    /** Mensaje incrustado: u16 tipo 2, u64 emisor, u64 versión, u64 destinatario, u32 longitud, texto. */
+    private fun parseEmbedded(b: ByteArray, senderId: Long, recipient: Long): String? {
+        if (b.size < 30 || le16(b, 0) != TYPE_MESSAGE || le64(b, 2) != senderId || le64(b, 18) != recipient) return null
+        val declared = le32(b, 26)
+        val available = b.size - 30
+        val n = if (declared in 0..available) declared else available
+        return String(b, 30, n, Charsets.UTF_8)
+    }
+
+    /** Cuerpo del acuse (tipo 4): emisor del mensaje fiable, su nonce y su secuencia. */
+    fun ackBody(reliableSenderId: Long, nonce: Long, sequence: Long): ByteArray =
+        ByteWriterLE().apply { u64(reliableSenderId); u64(nonce); u64(sequence) }.toByteArray()
+
+    private fun le16(b: ByteArray, o: Int) = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
+    private fun le32(b: ByteArray, o: Int): Int { var v = 0; for (i in 0 until 4) v = v or ((b[o + i].toInt() and 0xFF) shl (8 * i)); return v }
+    private fun le64(b: ByteArray, o: Int): Long { var v = 0L; for (i in 0 until 8) v = v or ((b[o + i].toLong() and 0xFF) shl (8 * i)); return v }
 
     /** Lee un DiscoveryMessage: (destinatario, texto). */
     fun parseMessage(body: ByteArray): Pair<Long, String>? {
