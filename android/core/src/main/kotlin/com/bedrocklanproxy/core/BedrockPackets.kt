@@ -25,6 +25,8 @@ object BedrockPackets {
     const val ID_CHUNK_RADIUS_UPDATED = 70
     const val ID_TRANSFER = 85
     const val ID_SET_LOCAL_PLAYER_AS_INITIALIZED = 113
+    /** El jugador ya se mueve en el mundo: la consola está jugando de verdad. */
+    const val ID_PLAYER_AUTH_INPUT = 144
     const val ID_NETWORK_SETTINGS = 143
     const val ID_CREATIVE_CONTENT = 145
     const val ID_ITEM_REGISTRY = 162
@@ -35,7 +37,8 @@ object BedrockPackets {
     /** Desde este protocolo la consola ignora Transfer si no ha aparecido antes en un mundo. */
     const val PROTOCOL_NEEDS_SPAWN = 2207
     const val PROTOCOL_COMPRESSOR_IN_HEADER = 649
-    const val PROTOCOL_RELOAD_WORLD_ON_TRANSFER = 2259
+    /** reload_world queda en false (como BedrockLAN): con true la PS5 26.71 se quedaba colgada. */
+    const val PROTOCOL_RELOAD_WORLD_ON_TRANSFER = Int.MAX_VALUE
 
     private fun packet(id: Int, body: GameWriter.() -> Unit): ByteArray =
         GameWriter().apply { varUInt(id); body() }.toByteArray()

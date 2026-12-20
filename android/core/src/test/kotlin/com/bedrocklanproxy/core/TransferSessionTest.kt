@@ -15,8 +15,8 @@ class TransferSessionTest {
 
     @Test fun transferConGatherings() = assertEquals(base + "0000", hex(TransferSession.transferPacket(2225, "ab", 19132)))
 
-    // Desde 2259: reload_world = true, sin gatherings ni opciones de pantalla.
-    @Test fun transferConOpcionesDePantalla() = assertEquals(base + "010000", hex(TransferSession.transferPacket(2259, "ab", 19132)))
+    // Desde 2259: reload_world = false, sin gatherings ni opciones de pantalla (como BedrockLAN).
+    @Test fun transferConOpcionesDePantalla() = assertEquals(base + "000000", hex(TransferSession.transferPacket(2259, "ab", 19132)))
 
     @Test fun varIntYDirecciones() {
         val w = ByteWriter()

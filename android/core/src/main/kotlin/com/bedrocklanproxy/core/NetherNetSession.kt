@@ -68,6 +68,8 @@ class NetherNetSession(
     private var compression = false
     private var packResponses = 0
     private var spawnSentAt = 0L
+    /** Cuándo dijo la consola que ya apareció (SetLocalPlayerAsInitialized). */
+    private var initializedAt = 0L
     private var transferSentAt = 0L
 
     // ------------------------------------------------------------ señalización
@@ -229,7 +231,12 @@ class NetherNetSession(
                 )
                 phase = "esperando a que la consola aparezca en el mundo temporal"
             }
-            BedrockPackets.ID_SET_LOCAL_PLAYER_AS_INITIALIZED -> sendTransfer()
+            // Como BedrockLAN: se transfiere cuando la consola ya está jugando (envía sus movimientos).
+            BedrockPackets.ID_SET_LOCAL_PLAYER_AS_INITIALIZED -> {
+                if (initializedAt == 0L) initializedAt = System.nanoTime()
+                phase = "esperando a que la consola empiece a moverse en el mundo temporal"
+            }
+            BedrockPackets.ID_PLAYER_AUTH_INPUT -> if (spawnSentAt != 0L) sendTransfer()
         }
     }
 
@@ -260,13 +267,14 @@ class NetherNetSession(
 
     /** Llamar periódicamente: plazos de la aparición y de la transferencia. */
     fun tick(now: Long) {
-        if (state == State.CONNECTED && spawnSentAt != 0L && transferSentAt == 0L && now - spawnSentAt > SPAWN_TIMEOUT_NS) {
-            sendTransfer() // la consola no confirmó que apareció: se transfiere igualmente
+        if (state == State.CONNECTED && transferSentAt == 0L) {
+            // Si la consola dijo que apareció pero no llega a moverse, o no confirma nada, se transfiere igualmente.
+            if (initializedAt != 0L && now - initializedAt > INITIALIZED_TIMEOUT_NS) sendTransfer()
+            else if (spawnSentAt != 0L && now - spawnSentAt > SPAWN_TIMEOUT_NS) sendTransfer()
         }
-        // Tras el Transfer la consola puede seguir conectada mientras abre la conexión con el servidor
-        // (más aún con reload_world): no se la corta, se espera a que cierre ella. Solo un límite largo.
+        // Como BedrockLAN: tras el Transfer es el teléfono quien cierra la conexión, al poco, sin
+        // esperar a la consola (que si no se puede quedar colgada en «Conectando a…»).
         if (transferSentAt != 0L && now - transferSentAt > AFTER_TRANSFER_NS) {
-            log(ProxyEvent.INFO, "La consola seguía conectada ${AFTER_TRANSFER_NS / 1_000_000_000} s después de la transferencia; se cierra la conexión.")
             close(State.TRANSFERRED)
         }
         if (state == State.NEGOTIATING && now - lastActivity > NEGOTIATION_TIMEOUT_NS) {
@@ -298,7 +306,8 @@ class NetherNetSession(
     companion object {
         private const val MAX_SEGMENT = 10_000
         private const val SPAWN_TIMEOUT_NS = 8_000_000_000L
-        private const val AFTER_TRANSFER_NS = 120_000_000_000L
+        private const val AFTER_TRANSFER_NS = 2_000_000_000L
+        private const val INITIALIZED_TIMEOUT_NS = 3_000_000_000L
         private const val NEGOTIATION_TIMEOUT_NS = 20_000_000_000L
         const val ERROR_FAILED_TO_CREATE_PEER = 4
         const val ERROR_NEGOTIATION_TIMEOUT = 2
