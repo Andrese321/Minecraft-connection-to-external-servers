@@ -35,6 +35,7 @@ object BedrockPackets {
     /** Desde este protocolo la consola ignora Transfer si no ha aparecido antes en un mundo. */
     const val PROTOCOL_NEEDS_SPAWN = 2207
     const val PROTOCOL_COMPRESSOR_IN_HEADER = 649
+    const val PROTOCOL_RELOAD_WORLD_ON_TRANSFER = 2259
 
     private fun packet(id: Int, body: GameWriter.() -> Unit): ByteArray =
         GameWriter().apply { varUInt(id); body() }.toByteArray()
@@ -159,7 +160,9 @@ object BedrockPackets {
     fun transfer(protocol: Int, host: String, port: Int) = packet(ID_TRANSFER) {
         string(host)
         u16le(port)
-        if (protocol >= 729) bool(false) // recargar mundo
+        // Recargar el mundo: con «false» la consola intenta un cambio sin pantalla de carga. Desde la
+        // 26.70 (2259) se pide recarga completa, para que la consola abra la conexión nueva desde cero.
+        if (protocol >= 729) bool(protocol >= PROTOCOL_RELOAD_WORLD_ON_TRANSFER)
         if (protocol >= 2168) bool(false) // configuración de "gatherings": ausente
         if (protocol >= 2250) bool(false) // opciones de la pantalla de transferencia: ausentes
     }
