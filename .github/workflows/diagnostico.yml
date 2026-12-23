@@ -20,7 +20,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: ¿Bedrock o Java?
-        run: python tools/check_server.py "${{ github.event.inputs.servidor || '172.96.172.240:25776' }}"
+        env:
+          SERVIDOR: ${{ github.event.inputs.servidor || '172.96.172.240:25776' }}
+        run: python tools/check_server.py "$SERVIDOR"
+      - name: ¿Qué necesita su HTTPS?
+        if: always()
+        env:
+          SERVIDOR: ${{ github.event.inputs.servidor || '172.96.172.240:25776' }}
+        run: bash tools/check_tls.sh "${SERVIDOR%:*}" "${SERVIDOR##*:}"
 
   pantalla-android:
     if: ${{ github.event.inputs.emulador == 'true' }}
