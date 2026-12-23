@@ -38,4 +38,6 @@ llegar a otros sitios.
 - Un cliente NetherNet ([go-nethernet](https://github.com/df-mc/go-nethernet))
   se conecta a través del puente a un servidor que solo tiene HTTP, con el
   puente ejecutándose en `workerd`, el motor de Cloudflare Workers.
-- **Falta** la prueba con una consola real.
+- Una **PS5 con Minecraft 26.71** entra por el puente en un servidor que solo
+  tiene HTTP, y sigue jugando con la app del teléfono cerrada (23 de diciembre
+  de 2026). No se ha probado en Xbox ni en Switch.
