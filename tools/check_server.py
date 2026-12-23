@@ -70,6 +70,42 @@ def raknet_open_connection(host: str, port: int, timeout: float = 4.0) -> str:
     return "no responde"
 
 
+def nethernet_http(host: str, port: int, timeout: float = 6.0) -> list:
+    """Señalización NetherNet por HTTP(S), como hace una consola 26.60+ al entrar por IP:
+    GET <esquema>://host:puerto/v1/join. Distingue «no conecta» de «conecta pero no contesta»."""
+    import http.client
+    import ssl
+
+    out = []
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            out.append("TCP: el puerto ACEPTA conexiones")
+    except Exception as exc:  # noqa: BLE001
+        return [f"TCP: el puerto no acepta conexiones ({type(exc).__name__}: {exc})"]
+
+    path = "/v1/join?version=1.26.70&protocol=2259&platform=-1&id=1234567890"
+    headers = {"User-Agent": "libhttpclient/1.0.0.0"}
+
+    def get(label: str, conn) -> None:
+        try:
+            conn.request("GET", path, headers=headers)
+            r = conn.getresponse()
+            body = r.read(1500)
+            out.append(f"{label}: {r.status} {r.reason} {dict(r.getheaders())} -> {body[:900]!r}")
+        except Exception as exc:  # noqa: BLE001
+            out.append(f"{label}: error ({type(exc).__name__}: {exc})")
+        finally:
+            conn.close()
+
+    get("HTTPS con certificado de confianza", http.client.HTTPSConnection(host, port, timeout=timeout))
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    get("HTTPS sin comprobar el certificado", http.client.HTTPSConnection(host, port, timeout=timeout, context=ctx))
+    get("HTTP", http.client.HTTPConnection(host, port, timeout=timeout))
+    return out
+
+
 def main() -> None:
     for arg in sys.argv[1:]:
         host, port = raknet.parse_address(arg)
@@ -83,6 +119,8 @@ def main() -> None:
             print(f"  RakNet (intento de conexión): {raknet_open_connection(host, port)}")
         except Exception as exc:  # noqa: BLE001
             print(f"  RakNet (intento de conexión): error ({exc})")
+        for line in nethernet_http(host, port):
+            print(f"  NetherNet {line}")
         try:
             start = time.monotonic()
             st = java_status(host, port)
