@@ -18,6 +18,9 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.bedrocklanproxy.core.BridgeAddress
+import com.bedrocklanproxy.core.JoinStatus
+import com.bedrocklanproxy.core.NetherNetHttp
 import com.bedrocklanproxy.core.RakNet
 import kotlin.concurrent.thread
 
@@ -36,8 +39,7 @@ class MainActivity : Activity() {
     private lateinit var store: ServerStore
     private lateinit var modeTransfer: android.widget.RadioButton
     private lateinit var modeRelay: android.widget.RadioButton
-    private lateinit var reloadWorld: android.widget.CheckBox
-    private lateinit var closeAfter: EditText
+    private lateinit var bridge: EditText
 
     private val refresher = Runnable { refreshLoop() }
     private var lastActive: Boolean? = null
@@ -66,15 +68,13 @@ class MainActivity : Activity() {
         modeTransfer = findViewById(R.id.modeTransfer)
         modeRelay = findViewById(R.id.modeRelay)
         if (store.transferMode) modeTransfer.isChecked = true else modeRelay.isChecked = true
-        reloadWorld = findViewById(R.id.reloadWorld)
-        closeAfter = findViewById(R.id.closeAfter)
-        reloadWorld.isChecked = store.reloadWorld
-        closeAfter.setText(if (store.closeAfterMs < 0) "-1" else (store.closeAfterMs / 1000.0).toString())
+        bridge = findViewById(R.id.bridge)
 
         if (savedInstanceState == null) {
             host.setText(store.lastHost)
             port.setText(store.lastPort.toString())
             name.setText(store.lastName)
+            bridge.setText(store.bridge)
         }
 
         btnStart.setOnClickListener { toggle() }
@@ -118,6 +118,17 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Valida y guarda la dirección del puente HTTPS (puede estar vacía). */
+    private fun readBridge(): Boolean = try {
+        val b = BridgeAddress.parse(bridge.text.toString())
+        store.bridge = b?.toString().orEmpty()
+        bridge.setText(store.bridge)
+        true
+    } catch (e: IllegalArgumentException) {
+        toast(e.message ?: "La dirección del puente no es válida")
+        false
+    }
+
     private fun isActive() = ProxyHub.status != ProxyHub.Status.STOPPED && ProxyHub.status != ProxyHub.Status.ERROR
 
     private fun toggle() {
@@ -126,43 +137,67 @@ class MainActivity : Activity() {
             return
         }
         val (h, p, n) = readForm() ?: return
+        if (!readBridge()) return
         store.lastHost = h
         store.lastPort = p
         store.lastName = n.orEmpty()
         val transfer = modeTransfer.isChecked
         store.transferMode = transfer
-        store.reloadWorld = reloadWorld.isChecked
-        val seconds = closeAfter.text.toString().replace(',', '.').toDoubleOrNull() ?: 1.0
-        store.closeAfterMs = if (seconds < 0) -1 else (seconds * 1000).toLong()
         ProxyHub.append("Iniciando partida LAN para $h:$p (modo ${if (transfer) "transferir" else "puente"})…")
         ProxyService.start(this, h, p, n, transfer)
     }
 
     private fun testServer() {
         val (h, p, _) = readForm() ?: return
+        if (!readBridge()) return
+        val via = BridgeAddress.parse(store.bridge)
         btnTest.isEnabled = false
         ProxyHub.append("Probando $h:$p…")
         thread {
-            val ping = try {
-                val r = RakNet.query(h, p)
-                "✔ Ping: ${r.info.name} | ${r.info.levelName} | versión ${r.info.version} | " +
-                    "${r.info.players}/${r.info.maxPlayers} jugadores | ${r.latencyMs} ms"
-            } catch (e: Exception) {
-                "✖ Ping: $h no responde (${e.message})"
-            }
-            val connect = try {
-                RakNet.probeConnection(h, p)?.let { "✔ Conexión RakNet: el servidor acepta conexiones ($it ms)" }
-                    ?: "✖ Conexión RakNet: el servidor no contesta a un intento de conexión"
-            } catch (e: Exception) {
-                "✖ Conexión RakNet: error (${e.message})"
-            }
-            val message = "$ping\n$connect"
+            // Así pregunta Minecraft desde la 26.60. Si contesta, el ping antiguo (RakNet) ya no importa.
+            val join = NetherNetHttp.query(h, p)
+            val message = if (join != null) describeJoin(h, join, via) else testRakNet(h, p)
             ProxyHub.append(message)
             runOnUiThread {
                 btnTest.isEnabled = true
                 if (!isActive()) info.text = message
             }
         }
+    }
+
+    private fun describeJoin(h: String, join: JoinStatus, via: BridgeAddress?): String {
+        val server = "✔ Servidor encendido: ${join.name ?: h} | versión ${join.version ?: "?"} | " +
+            "${join.players ?: 0}/${join.maxPlayers ?: 0} jugadores | ${join.latencyMs} ms"
+        val https = when {
+            join.https -> "✔ Tiene HTTPS: las consolas 26.70+ entran directamente."
+            via == null -> "✖ No tiene HTTPS: las consolas 26.70+ necesitan el puente HTTPS (campo de arriba)."
+            else -> {
+                val b = NetherNetHttp.queryHttps(via.host, via.port, 10_000)
+                when {
+                    b == null -> "✖ El puente $via no contesta o no llega al servidor."
+                    b.name != join.name -> "✖ El puente $via lleva a otro servidor (${b.name ?: "sin nombre"})."
+                    else -> "✔ Puente HTTPS listo: la consola debería poder entrar."
+                }
+            }
+        }
+        return "$server\n$https"
+    }
+
+    private fun testRakNet(h: String, p: Int): String {
+        val ping = try {
+            val r = RakNet.query(h, p)
+            "✔ Ping: ${r.info.name} | ${r.info.levelName} | versión ${r.info.version} | " +
+                "${r.info.players}/${r.info.maxPlayers} jugadores | ${r.latencyMs} ms"
+        } catch (e: Exception) {
+            "✖ Ping: $h no responde (${e.message})"
+        }
+        val connect = try {
+            RakNet.probeConnection(h, p)?.let { "✔ Conexión RakNet: el servidor acepta conexiones ($it ms)" }
+                ?: "✖ Conexión RakNet: el servidor no contesta a un intento de conexión"
+        } catch (e: Exception) {
+            "✖ Conexión RakNet: error (${e.message})"
+        }
+        return "✖ HTTP: $h no contesta como servidor de Minecraft 26.60+\n$ping\n$connect"
     }
 
     private fun saveCurrent() {
@@ -219,8 +254,7 @@ class MainActivity : Activity() {
             name.isEnabled = !active
             modeTransfer.isEnabled = !active
             modeRelay.isEnabled = !active
-            reloadWorld.isEnabled = !active
-            closeAfter.isEnabled = !active
+            bridge.isEnabled = !active
         }
 
         val serverInfo = proxy?.serverInfo

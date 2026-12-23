@@ -37,6 +37,8 @@ object BedrockPackets {
     /** Desde este protocolo la consola ignora Transfer si no ha aparecido antes en un mundo. */
     const val PROTOCOL_NEEDS_SPAWN = 2207
     const val PROTOCOL_COMPRESSOR_IN_HEADER = 649
+    /** Desde este protocolo (1.26.70) las consolas solo entran por dirección a servidores con HTTPS de confianza. */
+    const val PROTOCOL_NEEDS_HTTPS = 2259
 
     private fun packet(id: Int, body: GameWriter.() -> Unit): ByteArray =
         GameWriter().apply { varUInt(id); body() }.toByteArray()

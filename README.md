@@ -26,6 +26,11 @@ en ella, la app te lleva al servidor real.
 > proyectos abiertos [BedrockLAN](https://github.com/DanTheMan827/BedrockLAN),
 > [node-nethernet](https://github.com/PrismarineJS/node-nethernet) y
 > [go-nethernet](https://github.com/df-mc/go-nethernet).
+>
+> También desde la **26.70**, las consolas solo entran por dirección a
+> servidores con **HTTPS** y certificado de confianza. Si el tuyo no lo tiene
+> (**Probar servidor** te lo dice), hace falta el [puente HTTPS](puente/README.md):
+> se crea gratis una sola vez y se escribe su dirección en la app.
 
 ## Cómo funciona
 
@@ -67,13 +72,11 @@ Hay dos versiones que hacen lo mismo:
 
 ### Instalar
 
-1. En GitHub, abre la pestaña **Actions** → el último run de *Pruebas y
-   ejecutables* → sección **Artifacts** → descarga **BedrockLanProxy-Android**.
-2. Es un `.zip`: ábrelo con la app *Archivos* del teléfono y saca
-   `BedrockLanProxy.apk`.
-3. Toca la APK para instalarla. Android pedirá permitir **instalar apps de
+1. Descarga la APK en el teléfono con este enlace (siempre es la última versión):
+   [BedrockLanProxy.apk](https://github.com/Andrese321/Minecraft-connection-to-external-servers/releases/download/android-latest/BedrockLanProxy.apk).
+2. Toca la APK para instalarla. Android pedirá permitir **instalar apps de
    origen desconocido** para tu navegador o gestor de archivos.
-4. Requiere Android 8.0 o superior.
+3. Requiere Android 8.0 o superior.
 
 > Todas las versiones se firman con la misma clave, así que una APK nueva se
 > instala encima de la anterior. La cabecera de la app muestra la versión
@@ -206,11 +209,15 @@ android/
                #   RakNet.kt, LanProxy.kt, TransferSession.kt  -> consolas < 26.60
                #   NetherNet.kt (descubrimiento), NetherNetSession.kt (WebRTC +
                #   entrada + Transfer), NetherNetIdentity.kt (firma a=identity),
-               #   BedrockPackets.kt (paquetes del juego por versión)
+               #   BedrockPackets.kt (paquetes del juego por versión),
+               #   NetherNetHttp.kt (estado del servidor por HTTPS/HTTP y puente)
   app/         # app Android: pantalla, servicio en primer plano, WebRTC (libwebrtc)
 
+puente/        # puente HTTPS para consolas 26.70+ (Cloudflare Workers)
+
 tools/
-  check_server.py   # ¿el servidor responde por Bedrock, RakNet o Java?
+  check_server.py   # ¿el servidor responde por Bedrock, HTTPS/HTTP, RakNet o Java?
+  check_tls.sh      # ¿qué le falta al HTTPS del servidor?
   nethernet/        # comprobaciones con bedrock-protocol (formato y entrada NetherNet)
 ```
 
@@ -241,8 +248,5 @@ consolas a la vez, desconexiones y caídas del servidor).
 
 ## Próximos pasos posibles
 
-- Publicar la APK como *Release* en GitHub, para descargarla con un enlace
-  fijo.
-- NetherNet en la versión de PC.
 - Lista de servidores destacados precargada.
 - Versión para iPhone.

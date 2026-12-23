@@ -12,6 +12,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import com.bedrocklanproxy.core.BridgeAddress
 import com.bedrocklanproxy.core.LanProxy
 import com.bedrocklanproxy.core.NetherNetIdentity
 import com.bedrocklanproxy.core.ProxyMode
@@ -69,8 +70,7 @@ class ProxyService : Service() {
                 netherNetIdentity = NetherNetIdentity.loadOrCreate(java.io.File(filesDir, "nethernet-identity.key")),
                 knownClientProtocol = ServerStore(this).lastClientProtocol,
                 onClientProtocol = { p -> ServerStore(this).lastClientProtocol = p },
-                netherNetReloadWorld = ServerStore(this).reloadWorld,
-                netherNetCloseAfterMs = ServerStore(this).closeAfterMs,
+                bridge = try { BridgeAddress.parse(ServerStore(this).bridge) } catch (_: IllegalArgumentException) { null },
             )
             synchronized(this) {
                 if (myGeneration != generation) return@thread

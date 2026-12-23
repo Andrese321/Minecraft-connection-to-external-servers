@@ -36,9 +36,16 @@ class NetherNetSession(
     private val targetHost: String,
     private val targetPort: Int,
     private val worldName: String,
-    /** Ajustes de la transferencia (configurables en la app para probar con cada consola). */
-    private val reloadWorld: Boolean = true,
-    private val closeAfterTransferMs: Long = 1000,
+    /**
+     * Con «recargar el mundo» la consola se queda esperando al teléfono; sin ello sale al momento
+     * hacia el servidor (comprobado con una PS5 26.71).
+     */
+    private val reloadWorld: Boolean = false,
+    private val closeAfterTransferMs: Long = 3000,
+    /** Puente HTTPS al que se manda a la consola si su versión lo exige y el servidor no tiene HTTPS. */
+    private val bridge: BridgeAddress? = null,
+    /** ¿Contesta el servidor por HTTPS con un certificado de confianza? null = no se sabe. */
+    private val targetHasHttps: () -> Boolean? = { null },
     /** Envía un texto de señalización a la consola (por el puerto 7551). */
     private val signal: (String) -> Unit,
     private val log: (ProxyEvent, String) -> Unit,
@@ -245,14 +252,25 @@ class NetherNetSession(
 
     private fun sendTransfer() {
         if (transferSentAt != 0L) return
-        sendBatch(listOf(BedrockPackets.transfer(protocol, targetHost, targetPort, reloadWorld)))
+        val needsHttps = protocol >= BedrockPackets.PROTOCOL_NEEDS_HTTPS && targetHasHttps() != true
+        val via = bridge?.takeIf { needsHttps }
+        val host = via?.host ?: targetHost
+        val port = via?.port ?: targetPort
+        sendBatch(listOf(BedrockPackets.transfer(protocol, host, port, reloadWorld)))
         transferSentAt = System.nanoTime()
         phase = "transferencia enviada"
         log(
             ProxyEvent.INFO,
-            "Enviando la consola a $targetHost:$targetPort… (recargar mundo: ${if (reloadWorld) "sí" else "no"}, " +
-                "cierre: ${if (closeAfterTransferMs < 0) "nunca" else "${closeAfterTransferMs / 1000.0} s"})",
+            if (via == null) "Enviando la consola a $targetHost:$targetPort…"
+            else "Enviando la consola a $targetHost:$targetPort por el puente HTTPS $via…",
         )
+        if (via == null && targetHasHttps() == false && needsHttps) {
+            log(
+                ProxyEvent.ERROR,
+                "Es probable que la consola dé error: con Minecraft 26.70 o posterior solo entra a servidores " +
+                    "con HTTPS, y este no lo tiene. Configura el puente HTTPS en la app.",
+            )
+        }
     }
 
     private fun sendBatch(packets: List<ByteArray>) {

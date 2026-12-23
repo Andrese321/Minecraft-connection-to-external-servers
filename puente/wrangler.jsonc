@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "puente-minecraft",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": {
+    // Servidor de Minecraft al que lleva el puente: IP o dominio, dos puntos y puerto.
+    "TARGET": "172.96.172.240:25776"
+  }
+}

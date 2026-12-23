@@ -11,8 +11,8 @@
     <string name="save">★ Guardar</string>
     <string name="mode_transfer">Transferir (recomendado): la consola se conecta directamente al servidor. La app solo hace falta para entrar.</string>
     <string name="mode_relay">Puente (solo consolas anteriores a la 26.60): todo el tráfico pasa por el teléfono. Deja la app abierta mientras juegas.</string>
-    <string name="reload_world">Recargar el mundo al transferir (consolas 26.60+)</string>
-    <string name="close_after">Segundos hasta que el teléfono cierra la conexión tras la transferencia (-1 = nunca)</string>
+    <string name="hint_bridge">Puente HTTPS (nombre.usuario.workers.dev)</string>
+    <string name="bridge_help">Las consolas con Minecraft 26.70 o posterior solo entran a servidores con HTTPS. Si el tuyo no lo tiene («Probar servidor» te lo dice), hace falta un puente. Se crea gratis una sola vez.</string>
     <string name="saved_servers">Servidores guardados</string>
     <string name="saved_empty">Todavía no hay servidores guardados. Escribe uno y pulsa «★ Guardar».</string>
     <string name="log">Registro</string>
@@ -21,7 +21,7 @@
 2. Escribe el servidor y pulsa «Iniciar partida LAN».
 3. En la consola: Minecraft → Jugar → Amigos → pulsa la partida LAN.
 
-Modo «Transferir»: la consola entra un momento y salta directamente al servidor. Cuando el registro diga «se ha ido al servidor», ya puedes cerrar la app. Las consolas con Minecraft 26.60 o posterior siempre usan este modo.
+Modo «Transferir»: la consola entra un momento y salta directamente al servidor. Cuando el registro diga «se ha ido al servidor», ya puedes cerrar la app. Las consolas con Minecraft 26.60 o posterior siempre usan este modo. Desde la 26.70 hace falta además que el servidor tenga HTTPS o usar el puente HTTPS.
 
 Modo «Puente» (solo consolas anteriores a la 26.60): deja la app funcionando mientras juegas (puedes apagar la pantalla).
 

@@ -1,0 +1,19 @@
+{
+  "name": "puente-minecraft",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Puente HTTPS para que las consolas con Minecraft 26.70+ entren en servidores que solo tienen HTTP",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "TARGET": { "description": "Servidor de Minecraft: IP o dominio, dos puntos y puerto (ejemplo: 172.96.172.240:25776)" }
+    }
+  }
+}

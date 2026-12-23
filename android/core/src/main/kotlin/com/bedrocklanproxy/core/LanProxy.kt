@@ -55,10 +55,15 @@ class LanProxy(
     knownClientProtocol: Int = 0,
     /** Se llama cuando una consola revela su protocolo, para recordarlo la próxima vez. */
     private val onClientProtocol: ((Int) -> Unit)? = null,
-    /** Transferencia NetherNet: recargar el mundo, y cuándo cierra el teléfono la conexión (-1 = nunca). */
-    private val netherNetReloadWorld: Boolean = true,
-    private val netherNetCloseAfterMs: Long = 1000,
+    /** Puente HTTPS para las consolas 26.70+ cuando el servidor no tiene HTTPS propio. */
+    private val bridge: BridgeAddress? = null,
+    /** Cada cuánto se pregunta al servidor por HTTP(S). 0 = nunca (pruebas). */
+    private val joinStatusIntervalMs: Long = 30_000,
 ) {
+    /** Última respuesta del servidor en `/v1/join` (null si no ha contestado). */
+    @Volatile var joinStatus: JoinStatus? = null
+        private set
+
     @Volatile var clientProtocol: Int = knownClientProtocol
         private set
 
@@ -126,6 +131,7 @@ class LanProxy(
         private set
     private var selector: Selector? = null
     @Volatile private var thread: Thread? = null
+    @Volatile private var statusThread: Thread? = null
     @Volatile private var stopRequested = false
     private var lastPong = 0L
     private var startedAt = 0L
@@ -190,7 +196,11 @@ class LanProxy(
         lastPong = 0
         blind = false
         startedAt = System.nanoTime()
+        joinStatus = null
         thread = Thread(::run, "LanProxy").apply { isDaemon = true; start() }
+        if (joinStatusIntervalMs > 0) {
+            statusThread = Thread(::watchJoinStatus, "LanProxyHttp").apply { isDaemon = true; start() }
+        }
         emit(
             ProxyEvent.INFO,
             "Proxy iniciado en el puerto $listenPort -> $remoteHost:$remotePort (${remote.address.hostAddress})" +
@@ -202,6 +212,8 @@ class LanProxy(
     fun stop(timeoutMs: Long = 3000) {
         stopRequested = true
         selector?.wakeup()
+        statusThread?.interrupt()
+        statusThread = null
         thread?.join(timeoutMs)
         thread = null
     }
@@ -300,7 +312,7 @@ class LanProxy(
             emit(ProxyEvent.ERROR, "No se pudo hacer ping al servidor: ${e.message}")
         }
         val offlineAfter = maxOf(pingIntervalMs * 3, 5000) * 1_000_000
-        if (online && now - lastPong > offlineAfter) {
+        if (online && lastPong != 0L && now - lastPong > offlineAfter) {
             online = false
             emit(ProxyEvent.OFFLINE, "El servidor ha dejado de responder al ping. La partida LAN sigue anunciada.")
         }
@@ -325,6 +337,74 @@ class LanProxy(
                 )
             }
         }
+    }
+
+    /** Pregunta al servidor por HTTP(S), como hace Minecraft 26.60+. Los que solo hablan NetherNet no contestan al ping. */
+    private fun watchJoinStatus() {
+        val me = Thread.currentThread()
+        var first = true
+        try {
+            while (!stopRequested && statusThread.let { it == null || it === me }) {
+                val st = NetherNetHttp.query(remoteHost, remotePort)
+                if (stopRequested || me.isInterrupted) return
+                if (st != null) {
+                    joinStatus = st
+                    if (lastPong == 0L) {
+                        val wasOnline = online
+                        serverInfo = infoFrom(st)
+                        latencyMs = st.latencyMs
+                        online = true
+                        blind = false
+                        if (!wasOnline) {
+                            emit(
+                                ProxyEvent.ONLINE,
+                                "Servidor en línea: ${st.name ?: remoteHost} | ${st.version ?: "?"} | " +
+                                    "${st.players ?: 0}/${st.maxPlayers ?: 0} jugadores. Ya debería aparecer como partida LAN.",
+                            )
+                        }
+                    }
+                }
+                if (first) {
+                    first = false
+                    checkBridge(st)
+                }
+                Thread.sleep(joinStatusIntervalMs)
+            }
+        } catch (_: InterruptedException) {
+        }
+    }
+
+    /** Avisa al empezar de si una consola 26.70+ va a poder entrar. */
+    private fun checkBridge(st: JoinStatus?) {
+        if (st?.https == true || (st == null && bridge == null)) return
+        if (bridge == null) {
+            emit(
+                ProxyEvent.INFO,
+                "Aviso: el servidor no tiene HTTPS. Las consolas con Minecraft 26.70 o posterior lo exigen: " +
+                    "para ellas hace falta el puente HTTPS (se configura en la app).",
+            )
+            return
+        }
+        val b = NetherNetHttp.queryHttps(bridge.host, bridge.port, 10_000)
+        if (stopRequested) return
+        when {
+            b == null -> emit(ProxyEvent.ERROR, "El puente HTTPS $bridge no contesta o no llega al servidor. Revisa su dirección.")
+            st?.name != null && b.name != null && st.name != b.name -> emit(
+                ProxyEvent.ERROR,
+                "El puente HTTPS $bridge lleva a otro servidor («${b.name}» en vez de «${st.name}»). Cambia su variable TARGET.",
+            )
+            else -> emit(ProxyEvent.INFO, "Puente HTTPS listo: $bridge → ${b.name ?: remoteHost}.")
+        }
+    }
+
+    private fun infoFrom(st: JoinStatus): ServerInfo {
+        val f = fallbackInfo().fields.toMutableList()
+        st.name?.let { f[ServerInfo.F_MOTD] = customName ?: it.replace(';', ' ') }
+        st.level?.let { f[ServerInfo.F_LEVEL_NAME] = it.replace(';', ' ') }
+        st.players?.let { f[ServerInfo.F_PLAYERS] = it.toString() }
+        st.maxPlayers?.let { f[ServerInfo.F_MAX_PLAYERS] = it.toString() }
+        if (st.creative) f[ServerInfo.F_GAMEMODE] = "Creative"
+        return ServerInfo(f)
     }
 
     // Tráfico de la consola -------------------------------------------------
@@ -531,8 +611,8 @@ class LanProxy(
                     targetHost = remoteHost,
                     targetPort = remotePort,
                     worldName = customName ?: serverInfo?.name ?: remoteHost,
-                    reloadWorld = netherNetReloadWorld,
-                    closeAfterTransferMs = netherNetCloseAfterMs,
+                    bridge = bridge,
+                    targetHasHttps = { joinStatus?.https },
                     signal = { reply -> sendSignal(from, consoleId, reply) },
                     log = ::emit,
                     onProtocol = ::learnProtocol,

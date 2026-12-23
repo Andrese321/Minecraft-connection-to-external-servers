@@ -16,7 +16,9 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/AppTheme">
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true">
+        <!-- Muchos servidores de Minecraft solo contestan por HTTP: la app les pregunta su estado así. -->
 
         <activity
             android:name=".MainActivity"

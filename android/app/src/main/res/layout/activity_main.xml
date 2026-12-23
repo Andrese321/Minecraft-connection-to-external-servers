@@ -107,39 +107,23 @@
                     android:textColor="@color/text" />
             </RadioGroup>
 
-            <!-- Ajustes avanzados de la transferencia NetherNet (consolas 26.60+). -->
-            <CheckBox
-                android:id="@+id/reloadWorld"
+            <!-- Puente HTTPS para consolas 26.70+ (carpeta puente/ del proyecto). -->
+            <EditText
+                android:id="@+id/bridge"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="@string/reload_world"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
+                android:hint="@string/hint_bridge"
+                android:importantForAutofill="no"
+                android:inputType="textUri"
+                android:maxLines="1" />
 
-            <LinearLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/close_after"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
-
-                <EditText
-                    android:id="@+id/closeAfter"
-                    android:layout_width="72dp"
-                    android:layout_height="wrap_content"
-                    android:importantForAutofill="no"
-                    android:inputType="numberSigned|numberDecimal"
-                    android:maxLength="5"
-                    android:textSize="14sp" />
-            </LinearLayout>
+                android:text="@string/bridge_help"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/btnStart"
